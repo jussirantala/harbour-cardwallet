@@ -41,7 +41,7 @@ and scrypt only slows each try down:
 
 A fast computer with many cores does this much faster. Use a long PIN if
 that matters to you. If you forget the PIN, the cards cannot be recovered;
-"Forgot PIN" on the PIN screen deletes them so you can start over.
+"Forgot PIN?" under the keypad deletes them so you can start over.
 
 The file is not included in any cloud sync by the app. Copying a field puts
 it on the system clipboard, where other apps can read it until something

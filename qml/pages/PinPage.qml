@@ -117,6 +117,14 @@ Page {
                     color: Theme.highlightColor
                     text: Array(page.pin.length + 1).join("●")
                 }
+                Label {
+                    anchors.centerIn: parent
+                    visible: page.pin === "" && !page.busy
+                    color: Theme.secondaryHighlightColor
+                    text: page.mode === "unlock" ? qsTr("Enter your PIN")
+                        : page.mode === "confirm" ? qsTr("Type the same PIN again")
+                        : qsTr("Type a new PIN")
+                }
                 BusyIndicator {
                     anchors.centerIn: parent
                     running: page.busy
@@ -161,6 +169,16 @@ Page {
                     enabled: page.pin.length >= app.minPin && !page.busy && page.wait === 0
                     onClicked: page.submit()
                 }
+            }
+
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: page.mode === "unlock"
+                preferredWidth: Theme.buttonWidthLarge
+                color: Theme.secondaryColor
+                backgroundColor: "transparent"
+                text: qsTr("Forgot PIN?")
+                onClicked: pageStack.push(resetDialog)
             }
         }
     }

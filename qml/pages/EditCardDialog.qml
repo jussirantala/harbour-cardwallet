@@ -145,7 +145,7 @@ Dialog {
                 placeholderText: qsTr("Card number")
                 text: dialog.card ? dialog.card.number : ""
                 inputMethodHints: Qt.ImhDigitsOnly | dialog.privateHints
-                font.family: "monospace"
+                font.family: text !== "" ? "monospace" : Theme.fontFamily
                 onTextChanged: {
                     dialog.digits = text.replace(/\D/g, "")
                     dialog.recheck()
@@ -170,7 +170,7 @@ Dialog {
                 placeholderText: qsTr("Expires (MM/YY)")
                 text: dialog.card ? dialog.card.expiry : ""
                 inputMethodHints: Qt.ImhPreferNumbers | dialog.privateHints
-                font.family: "monospace"
+                font.family: text !== "" ? "monospace" : Theme.fontFamily
                 onTextChanged: dialog.recheck()
                 EnterKey.iconSource: "image://theme/icon-m-enter-next"
                 EnterKey.onClicked: cvvField.focus = true
@@ -182,7 +182,7 @@ Dialog {
                 placeholderText: qsTr("Security code (CVV)")
                 text: dialog.card ? dialog.card.cvv : ""
                 inputMethodHints: Qt.ImhDigitsOnly | dialog.privateHints
-                font.family: "monospace"
+                font.family: text !== "" ? "monospace" : Theme.fontFamily
                 onTextChanged: dialog.recheck()
                 EnterKey.iconSource: "image://theme/icon-m-enter-next"
                 EnterKey.onClicked: nameField.focus = true
