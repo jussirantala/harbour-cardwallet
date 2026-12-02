@@ -23,7 +23,8 @@ Page {
             }
             MenuItem {
                 text: qsTr("Add card")
-                onClicked: pageStack.push(Qt.resolvedUrl("EditCardDialog.qml"))
+                onClicked: pageStack.push(Qt.resolvedUrl("EditCardDialog.qml"),
+                            { acceptDestination: page, acceptDestinationAction: PageStackAction.Pop })
             }
         }
 

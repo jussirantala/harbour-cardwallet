@@ -77,17 +77,14 @@ Page {
         onTriggered: page.wait = Math.max(0, page.wait - 1)
     }
 
+    function forgotPin() {
+        pageStack.push(resetDialog, { acceptDestination: page, acceptDestinationAction: PageStackAction.Pop })
+    }
+
     SilicaFlickable {
         anchors.fill: parent
         contentHeight: column.height
 
-        PullDownMenu {
-            visible: page.mode === "unlock"
-            MenuItem {
-                text: qsTr("Forgot PIN: delete all cards")
-                onClicked: pageStack.push(resetDialog)
-            }
-        }
 
         Column {
             id: column
@@ -178,7 +175,7 @@ Page {
                 color: Theme.secondaryColor
                 backgroundColor: "transparent"
                 text: qsTr("Forgot PIN?")
-                onClicked: pageStack.push(resetDialog)
+                onClicked: page.forgotPin()
             }
         }
     }
@@ -189,7 +186,7 @@ Page {
             onAccepted: app.call("reset", [], function() {
                 app.walletExists = false
                 Notices.show(qsTr("Wallet deleted"))
-                app.showPin()
+                page.mode = "create"
             })
             Column {
                 width: parent.width
