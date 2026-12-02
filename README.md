@@ -1,0 +1,70 @@
+# Card Wallet for Sailfish OS
+
+Keep the details of your payment cards on your Sailfish OS phone, encrypted
+behind a PIN:
+
+- card number, expiry date, security code (CVV), name on the card, a label
+  and a note
+- add a card by holding it against the back of the phone (NFC fills in the
+  number and expiry date, and the name if the card has it) or type
+  everything by hand; NFC is optional
+- copy any field with one tap; the CVV stays hidden until you tap it
+- the app locks as soon as it leaves the foreground, and the cover never
+  shows card data
+
+The security code is never stored on the card's chip, so it always has to
+be typed in. Most newer cards do not give the cardholder's name over NFC
+either.
+
+## Security
+
+The cards are stored in one file,
+`~/.local/share/harbour-cardwallet/harbour-cardwallet/wallet.json`:
+
+- encrypted with AES-256-GCM (the system OpenSSL, `libcrypto.so.3`)
+- the key is derived from your PIN with scrypt (N = 2^18, r = 8, p = 1:
+  about 0.7 s and 256 MB of memory per try on a phone)
+- the PIN has at least 4 digits; the key is only kept in memory while the
+  app is open and unlocked
+
+After 5 wrong PINs the app makes you wait 30 s, then 1 min, 2 min, ... up
+to 1 hour between tries. This only slows down guessing **through the app**.
+Anyone who copies the wallet file (with root access, from a backup, or with
+malware running as your user) can try PINs on a computer without any limit,
+and scrypt only slows each try down:
+
+| PIN | Time to try every PIN on one phone core |
+|---|---|
+| 4 digits | about 2 hours |
+| 6 digits | about 8 days |
+| 8 digits | about 2 years |
+
+A fast computer with many cores does this much faster. Use a long PIN if
+that matters to you. If you forget the PIN, the cards cannot be recovered;
+"Forgot PIN" on the PIN screen deletes them so you can start over.
+
+The file is not included in any cloud sync by the app. Copying a field puts
+it on the system clipboard, where other apps can read it until something
+else is copied.
+
+The number, expiry date and security code together are enough to pay at
+most online shops. Treat this app like the card itself.
+
+## How it works
+
+The UI is QML/Silica and the logic is Python via PyOtherSide. Card reading
+uses Sailfish's NFC daemon (`nfcd`) over the system D-Bus
+(`org.sailfishos.nfc.IsoDep.Transmit`) and only runs while the add/edit form
+is open. The sandbox only needs the `NFC` permission; the app has no
+network access.
+
+## Building
+
+    rpmbuild -bb rpm/harbour-cardwallet.spec
+
+or push a `v*` tag: GitHub Actions builds the RPM with the Sailfish OS SDK
+and attaches it to the release.
+
+## License
+
+MIT

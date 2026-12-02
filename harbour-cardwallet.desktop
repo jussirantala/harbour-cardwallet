@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Name=Card Wallet
+Name[fi]=Korttilompakko
+Comment=Keep your payment cards' details encrypted behind a PIN
+Icon=harbour-cardwallet
+Exec=sailfish-qml harbour-cardwallet
+Categories=Utility;
+
+[X-Sailjail]
+Permissions=NFC
+OrganizationName=harbour-cardwallet
+ApplicationName=harbour-cardwallet
