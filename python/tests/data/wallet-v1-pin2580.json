@@ -1,0 +1,12 @@
+{
+ "v": 1,
+ "kdf": {
+  "name": "scrypt",
+  "n": 16384,
+  "r": 8,
+  "p": 1,
+  "salt": "TbWS76suvnuyAMwvL41+YQ=="
+ },
+ "nonce": "aVevnpn4mWlYqALT",
+ "data": "pcwdotc938aqbDYt1rCzE1bpAKOKGmxbV5wW2Ze/yc6QCnhMnBSPixKhgYpZRmqdJUQCY2OlAcZknbMkY898iTztwd6rohWiSijWIQZ6PHynPio4QF88g7T+Hf4vs6bavzPURMDyyuxuoRzMeR6G+cOtseRpn6867k6CYpIfNkVYdHXd+2B8p10O1RP8Q+qFrA6ldzYfvkIBkwPwRlybEjJuK4515hudjNbplZqCUAQ91FS+4dYqUNLuqLuJNzFtDZow9YYZ9bWCSFPZhFu85k+/WQ=="
+}
