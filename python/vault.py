@@ -17,6 +17,8 @@ AES-GCM comes from the system OpenSSL (libcrypto.so.3) through ctypes,
 because Sailfish OS does not ship the "cryptography" Python module.
 Wrong-PIN throttling is kept in a separate plain file: it only limits
 guessing through the app, not by someone who has copied the wallet file.
+An attempt is counted before the key is derived, so killing the app in the
+middle of a try does not make the try free.
 """
 import base64
 import ctypes
@@ -36,6 +38,7 @@ NONCE_LEN = 12
 TAG_LEN = 16
 MIN_PIN = 4
 MAX_PIN = 32
+MAX_SCRYPT_MEM = 2 ** 30    # 1 GiB; the default parameters use 256 MiB
 
 FREE_TRIES = 5              # wrong PINs before the app starts making you wait
 BASE_WAIT_S = 30            # then 30 s, 60 s, 120 s, ... up to MAX_WAIT_S
@@ -163,8 +166,12 @@ def _unb64(s):
     return base64.b64decode(s.encode("ascii"), validate=True)
 
 
+def _is_ascii_digits(pin):
+    return isinstance(pin, str) and pin.isascii() and pin.isdigit()
+
+
 def check_pin_format(pin):
-    if not isinstance(pin, str) or not pin.isdigit() or not pin.isascii():
+    if not _is_ascii_digits(pin):
         raise VaultError("The PIN can only contain digits.")
     if len(pin) < MIN_PIN:
         raise VaultError("The PIN must have at least %d digits." % MIN_PIN)
@@ -173,13 +180,20 @@ def check_pin_format(pin):
 
 
 def derive_key(pin, kdf):
-    if kdf.get("name") != "scrypt":
-        raise VaultError("unknown key derivation " + repr(kdf.get("name")))
-    n, r, p = int(kdf["n"]), int(kdf["r"]), int(kdf["p"])
-    # Refuse absurd parameters from a damaged or hostile file.
-    if not (2 ** 14 <= n <= 2 ** 22 and 1 <= r <= 32 and 1 <= p <= 4):
+    try:
+        if kdf.get("name") != "scrypt":
+            raise VaultError("unknown key derivation " + repr(kdf.get("name")))
+        n, r, p = int(kdf["n"]), int(kdf["r"]), int(kdf["p"])
+        salt = _unb64(kdf["salt"])
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise VaultError("bad key derivation parameters")
-    return hashlib.scrypt(pin.encode("ascii"), salt=_unb64(kdf["salt"]),
+    # Refuse absurd parameters from a damaged or hostile file: N must be a
+    # power of two and scrypt may use at most MAX_SCRYPT_MEM bytes.
+    if not (2 ** 14 <= n <= 2 ** 22 and n & (n - 1) == 0 and 1 <= r <= 32
+            and 1 <= p <= 4 and 128 * r * n <= MAX_SCRYPT_MEM
+            and len(salt) >= 16):
+        raise VaultError("bad key derivation parameters")
+    return hashlib.scrypt(pin.encode("ascii"), salt=salt,
                           n=n, r=r, p=p, dklen=KEY_LEN,
                           maxmem=128 * r * n * p + 64 * 1024 * 1024)
 
@@ -193,16 +207,36 @@ def _aad(header):
 
 
 def _write_atomic(path, data):
+    """Write `data` to `path` (mode 0600, directory 0700) so that a crash
+    leaves either the old or the new file, never a mix."""
     d = os.path.dirname(path)
     os.makedirs(d, mode=0o700, exist_ok=True)
-    tmp = path + ".tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        os.write(fd, data)
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-    os.replace(tmp, path)
+        os.chmod(d, 0o700)
+    except OSError:
+        pass
+    tmp = path + ".tmp"
+    try:
+        os.remove(tmp)                  # a leftover may have other permissions
+    except FileNotFoundError:
+        pass
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        try:
+            os.fchmod(fd, 0o600)        # O_CREAT's mode is filtered by umask
+            view = memoryview(data)
+            while view:
+                view = view[os.write(fd, view):]
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
     try:
         dfd = os.open(d, os.O_RDONLY)
         try:
@@ -286,26 +320,33 @@ class Vault:
         self.save()
         self._set_tries(0, 0)
 
-    def unlock(self, pin):
+    def _count_try(self):
+        """Count a PIN attempt before checking it (reset when it succeeds)."""
         wait = self.wait_seconds()
         if wait > 0:
             raise LockedOut(wait)
-        if not isinstance(pin, str) or not pin.isdigit():
-            raise WrongPin("wrong PIN")
+        failed, _ = self._tries()
+        self._set_tries(failed + 1, self.clock())
+
+    def unlock(self, pin):
         with open(self.path, "rb") as f:
             try:
                 doc = json.loads(f.read().decode("utf-8"))
                 if doc.get("v") != VERSION:
                     raise VaultError("unsupported wallet version %r" % doc.get("v"))
                 kdf, nonce, blob = doc["kdf"], _unb64(doc["nonce"]), _unb64(doc["data"])
+                if not isinstance(kdf, dict) or len(nonce) != NONCE_LEN:
+                    raise ValueError
             except (ValueError, KeyError, TypeError, AttributeError):
                 raise VaultError("The wallet file is damaged.")
+        self._count_try()
+        if not _is_ascii_digits(pin):
+            raise WrongPin("wrong PIN")
         key = derive_key(pin, kdf)
         plain = gcm().decrypt(key, nonce, _aad(_header(kdf)), blob)
         if plain is None:
-            failed, _ = self._tries()
-            self._set_tries(failed + 1, self.clock())
             raise WrongPin("wrong PIN")
+        self._set_tries(0, 0)
         try:
             data = json.loads(plain.decode("utf-8"))
             cards = data["cards"]
@@ -314,7 +355,6 @@ class Vault:
         except (ValueError, KeyError, TypeError):
             raise VaultError("The wallet contents are damaged.")
         self._key, self._kdf, self.cards = key, kdf, cards
-        self._set_tries(0, 0)
 
     def save(self):
         if not self.unlocked:
@@ -330,8 +370,12 @@ class Vault:
         if not self.unlocked:
             raise VaultError("The wallet is locked.")
         check_pin_format(new_pin)
-        if not hmac.compare_digest(derive_key(old_pin, self._kdf), self._key):
+        # Same throttling as unlock(), so an open wallet is not a free PIN oracle.
+        self._count_try()
+        if not _is_ascii_digits(old_pin) or not hmac.compare_digest(
+                derive_key(old_pin, self._kdf), self._key):
             raise WrongPin("wrong PIN")
+        self._set_tries(0, 0)
         kdf = dict(self._kdf, salt=_b64(os.urandom(16)),
                    n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P)
         self._key = derive_key(new_pin, kdf)
