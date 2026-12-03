@@ -1,22 +1,42 @@
-# Builds the RPMs with the Sailfish OS Platform SDK (Docker images by coderus).
-# Runs on every v* tag (and attaches the RPMs to that GitHub release) or by hand from the Actions tab.
-# Built against an older SDK so the packages also install on older Sailfish OS versions.
-name: Build RPMs
+# Runs the unit tests on every push and pull request.
+# On a v* tag (or by hand from the Actions tab) it also builds the RPM with the
+# Sailfish OS Platform SDK (Docker images by coderus) and, for a tag, creates
+# the GitHub release with the RPM attached.
+# Built against an older SDK so the package also installs on older Sailfish OS versions.
+name: CI
 
 on:
   push:
+    branches: ['**']
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   SFOS_VERSION: 4.6.0.13
 
 jobs:
-  rpm:
+  test:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'   # what Sailfish OS ships
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s python -v
+
+  rpm:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -39,10 +59,13 @@ jobs:
           name: rpm
           path: output/*.rpm
 
-      - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Create the release and attach the RPM
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "" 2>/dev/null || true
-          gh release upload "$GITHUB_REF_NAME" output/*.rpm --clobber
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --title "$GITHUB_REF_NAME" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" output/*.rpm --repo "$GITHUB_REPOSITORY" --clobber
