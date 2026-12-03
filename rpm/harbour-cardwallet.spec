@@ -3,7 +3,7 @@ Summary:    Payment card details encrypted behind a PIN
 Version:    0.1.2
 Release:    1
 Group:      Applications/Utilities
-License:    MIT
+License:    PolyForm-Noncommercial-1.0.0
 BuildArch:  noarch
 URL:        https://github.com/jussirantala/harbour-cardwallet
 Source0:    %{name}-%{version}.tar.gz
