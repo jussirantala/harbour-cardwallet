@@ -139,6 +139,27 @@ expiry). They use temporary directories, never your real wallet. GitHub
 Actions runs them on every push and pull request.
 
 To run them before every commit: `git config core.hooksPath .githooks`
+(this also enables the `commit-msg` hook, which checks the commit message format;
+see Contributing).
+
+## Contributing
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
+`<type>(<optional scope>): <summary>`, with type one of `feat`, `fix`, `docs`,
+`test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert` (see AGENTS.md).
+
+Enable the local hooks once per clone with `git config core.hooksPath .githooks`:
+`pre-commit` runs the unit tests and `commit-msg` rejects messages that are not
+Conventional Commits.
+
+CI checks pushes and pull requests:
+
+- `lint`: actionlint over the workflows and a Python byte-compile check.
+- `test`: the unit tests.
+- `commit-lint`: commitlint (config-conventional) over the new commits
+  (pushes to main and pull requests).
+- `pr-title`: the pull request title is a Conventional Commit (it becomes the
+  squash-merge message).
 
 ## License
 
