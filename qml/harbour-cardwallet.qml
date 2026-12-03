@@ -96,7 +96,17 @@ ApplicationWindow {
                     app.walletExists = s.exists
                     app.minPin = s.minPin
                     app.ready = true
-                    app.showPin()
+                    if (s.demoPin) {
+                        // The sample wallet: its PIN is printed in the README, so
+                        // the app opens it itself. That shows the card list
+                        // without typing, useful for a first look.
+                        app.call("unlock", [s.demoPin], function(r) {
+                            if (r.error) app.showPin()
+                            else app.opened()
+                        })
+                    } else {
+                        app.showPin()
+                    }
                 })
             })
         }

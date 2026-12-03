@@ -310,7 +310,9 @@ class Backend:
     def status(self):
         return {"exists": self.vault.exists(), "unlocked": self.vault.unlocked,
                 "wait": self.vault.wait_seconds(),
-                "failed": self.vault.failed_tries(), "minPin": V.MIN_PIN}
+                "failed": self.vault.failed_tries(), "minPin": V.MIN_PIN,
+                # only set for the sample wallet, whose PIN is public
+                "demoPin": DEMO_PIN if demo_mode() else ""}
 
     def create(self, pin):
         with self.lock_:
