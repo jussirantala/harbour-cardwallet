@@ -9,6 +9,8 @@ ApplicationWindow {
     property bool ready: false
     property bool walletExists: false
     property bool unlocked: false
+    // The sample wallet (DEMO mode), never the user's own
+    property bool demo: false
     property var cards: []
     property int minPin: 4
     // "", "off", "waiting", "reading", "error"
@@ -52,8 +54,15 @@ ApplicationWindow {
     }
 
     function opened() {
-        unlocked = true
         walletExists = true
+        // The PIN check can finish after the app went to the background:
+        // lock again instead of leaving the wallet open behind the cover.
+        if (!applicationActive) {
+            call("lock")
+            showPin()
+            return
+        }
+        unlocked = true
         refreshCards(function() {
             if (unlocked) resetTo("pages/CardsPage.qml")
         })
@@ -95,6 +104,7 @@ ApplicationWindow {
                 app.call("status", [], function(s) {
                     app.walletExists = s.exists
                     app.minPin = s.minPin
+                    app.demo = s.demo
                     app.ready = true
                     if (s.demoPin) {
                         // The sample wallet: its PIN is printed in the README, so

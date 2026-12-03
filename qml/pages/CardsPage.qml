@@ -10,7 +10,10 @@ Page {
         anchors.fill: parent
         model: app.cards
 
-        header: PageHeader { title: qsTr("Card Wallet") }
+        header: PageHeader {
+            title: qsTr("Card Wallet")
+            description: app.demo ? qsTr("Sample wallet: do not add real cards") : ""
+        }
 
         PullDownMenu {
             MenuItem {

@@ -34,7 +34,9 @@ def data_dir():
 # Put an empty file named DEMO in the data directory (or set CARDWALLET_DEMO=1)
 # and the app opens this wallet instead of your own. The card numbers are
 # published test numbers; none of them is anyone's card, and the vault is a
-# separate file, so your real wallet is never touched.
+# separate file in the "demo" subdirectory, so your real wallet is never
+# touched. Demo mode is decided once, when the Backend is made, and the public
+# DEMO_PIN is only ever offered for that separate file.
 DEMO_PIN = "1234"
 DEMO_CARDS = [
     {"label": "Sample Visa", "number": "4000000000000002", "expiry": "12/34",
@@ -297,8 +299,11 @@ class Scanner:
 # ---------------------------------------------------------------- API for QML
 
 class Backend:
-    def __init__(self, directory=None):
+    def __init__(self, directory=None, demo=False):
         d = directory or data_dir()
+        self.demo = bool(demo)
+        if self.demo:
+            d = os.path.join(d, "demo")
         self.vault = V.Vault(os.path.join(d, "wallet.json"))
         self.scanner = Scanner()
         self.lock_ = threading.Lock()
@@ -311,15 +316,16 @@ class Backend:
         return {"exists": self.vault.exists(), "unlocked": self.vault.unlocked,
                 "wait": self.vault.wait_seconds(),
                 "failed": self.vault.failed_tries(), "minPin": V.MIN_PIN,
+                "demo": self.demo,
                 # only set for the sample wallet, whose PIN is public
-                "demoPin": DEMO_PIN if demo_mode() else ""}
+                "demoPin": DEMO_PIN if self.demo else ""}
 
     def create(self, pin):
         with self.lock_:
             try:
                 self.vault.create(pin)
                 return self._ok()
-            except V.VaultError as e:
+            except (V.VaultError, OSError) as e:
                 return self._ok(error=str(e))
 
     def unlock(self, pin):
@@ -415,7 +421,7 @@ class Backend:
                 return self._ok()
             except V.WrongPin:
                 return self._ok(error="The current PIN is wrong.")
-            except V.VaultError as e:
+            except (V.VaultError, OSError) as e:
                 return self._ok(error=str(e))
 
     def reset(self):
@@ -428,6 +434,8 @@ class Backend:
     def demo_setup(self):
         """Open the sample wallet, unlocked, so screenshots and the UI can be
         checked without a card or a PIN."""
+        if not self.demo:
+            raise V.VaultError("not in demo mode")
         if not self.vault.exists():
             self.create(DEMO_PIN)
         elif not self.vault.unlocked:
@@ -443,6 +451,6 @@ class Backend:
         return self.scanner.enable_nfc()
 
 
-backend = Backend(os.path.join(data_dir(), "demo")) if demo_mode() else Backend()
-if demo_mode():
+backend = Backend(demo=demo_mode())
+if backend.demo:
     backend.demo_setup()
