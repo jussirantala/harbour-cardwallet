@@ -16,6 +16,17 @@ The security code is never stored on the card's chip, so it always has to
 be typed in. Most newer cards do not give the cardholder's name over NFC
 either.
 
+What the list looks like:
+
+![Card Wallet with two sample cards](screenshots/sample-wallet.jpg)
+
+Both cards in that picture are samples: 4000 0000 0000 0002 and 5500
+0000 0000 0004 are published test numbers, and the name on them is TESTCARD.
+To open the app on that sample wallet instead of your own, put an empty file
+named `DEMO` in `~/.local/share/harbour-cardwallet/harbour-cardwallet/`.
+The sample wallet is a separate file under `demo/` with the PIN 1234, so
+your own `wallet.json` is never touched.
+
 ## Security
 
 The cards are stored in one file,

@@ -30,6 +30,25 @@ def data_dir():
     return os.path.join(base, "harbour-cardwallet", "harbour-cardwallet")
 
 
+# Sample wallet for screenshots and for trying the app without a card or NFC.
+# Put an empty file named DEMO in the data directory (or set CARDWALLET_DEMO=1)
+# and the app opens this wallet instead of your own. The card numbers are
+# published test numbers; none of them is anyone's card, and the vault is a
+# separate file, so your real wallet is never touched.
+DEMO_PIN = "1234"
+DEMO_CARDS = [
+    {"label": "Sample Visa", "number": "4000000000000002", "expiry": "12/34",
+     "name": "TESTCARD"},
+    {"label": "Sample Mastercard", "number": "5500000000000004", "expiry": "06/35",
+     "name": "TESTCARD"},
+]
+
+
+def demo_mode():
+    return bool(os.environ.get("CARDWALLET_DEMO")) or os.path.exists(
+        os.path.join(data_dir(), "DEMO"))
+
+
 # ---------------------------------------------------------------- card data
 
 def digits(s):
@@ -404,6 +423,17 @@ class Backend:
             self.vault.delete_all()
             return self._ok()
 
+    def demo_setup(self):
+        """Open the sample wallet, unlocked, so screenshots and the UI can be
+        checked without a card or a PIN."""
+        if not self.vault.exists():
+            self.create(DEMO_PIN)
+        elif not self.vault.unlocked:
+            self.unlock(DEMO_PIN)
+        if not self.vault.cards:
+            for card in DEMO_CARDS:
+                self.save_card(card)
+
     def scan(self, on):
         self.scanner.set_active(bool(on) and self.vault.unlocked)
 
@@ -411,4 +441,6 @@ class Backend:
         return self.scanner.enable_nfc()
 
 
-backend = Backend()
+backend = Backend(os.path.join(data_dir(), "demo")) if demo_mode() else Backend()
+if demo_mode():
+    backend.demo_setup()
