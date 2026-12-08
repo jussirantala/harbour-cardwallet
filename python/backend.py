@@ -436,6 +436,8 @@ class Backend:
             try:
                 self.vault.change_pin(old, new)
                 return self._ok()
+            except V.LockedOut as e:
+                return self._ok(error="too_many_pins", wait=e.seconds)
             except V.WrongPin:
                 return self._ok(error="wrong_current_pin")
             except (V.VaultError, OSError) as e:

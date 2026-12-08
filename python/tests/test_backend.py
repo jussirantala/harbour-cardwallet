@@ -157,6 +157,14 @@ class BackendApiTest(TempDirTest):
         self.assertGreater(r["wait"], 0)
         self.assertEqual(self.b.cards(), [])
 
+    def test_change_pin_lockout_reports_too_many_pins(self):
+        self.b.create("2580")
+        for i in range(V.FREE_TRIES):
+            r = self.b.change_pin("0000", "13579")
+            self.assertEqual(r["error"], "wrong_current_pin")
+        self.assertEqual(self.b.change_pin("2580", "13579")["error"],
+                         "too_many_pins")
+
     def test_locked_wallet_refuses_changes(self):
         self.b.create("2580")
         self.b.lock()
