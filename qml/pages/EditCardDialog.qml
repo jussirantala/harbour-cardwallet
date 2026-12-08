@@ -122,18 +122,10 @@ Dialog {
                     color: Theme.secondaryHighlightColor
                     text: dialog.readStatus !== "" && app.nfcState !== "reading" ? dialog.readStatus
                         : app.nfcState === "reading" ? qsTr("Reading the card… keep it still.")
-                        : app.nfcState === "off" ? qsTr("NFC is off. Turn it on to fill in the card by tapping it, or type the details below.")
+                        : app.nfcState === "off" ? qsTr("NFC is off. Turn it on in Settings to fill in the card by tapping it, or type the details below.")
                         : app.nfcState === "error" ? qsTr("NFC is not available. Type the details below.")
                         : qsTr("Hold the card against the back of the phone to fill in the number and expiry date, or type them below.")
                 }
-            }
-            Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: app.nfcState === "off"
-                text: qsTr("Turn on NFC")
-                onClicked: app.call("enable_nfc", [], function(err) {
-                    if (err) Notices.show(qsTr("Turn on NFC in Settings > NFC."))
-                })
             }
 
             // ------------------------------------------------ fields

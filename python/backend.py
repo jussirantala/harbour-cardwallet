@@ -210,16 +210,6 @@ class Scanner:
             self.thread = threading.Thread(target=self._run, daemon=True)
             self.thread.start()
 
-    def enable_nfc(self):
-        from gi.repository import GLib
-        import emvread
-        try:
-            self._nfc().call("/", emvread.IF_SETTINGS, "SetEnabled",
-                             GLib.Variant("(b)", (True,)))
-            return ""
-        except GLib.Error as e:
-            return e.message
-
     def _nfc(self):
         import emvread
         if self.nfc is None:
@@ -446,9 +436,6 @@ class Backend:
 
     def scan(self, on):
         self.scanner.set_active(bool(on) and self.vault.unlocked)
-
-    def enable_nfc(self):
-        return self.scanner.enable_nfc()
 
 
 backend = Backend(demo=demo_mode())
