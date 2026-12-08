@@ -45,6 +45,20 @@ BASE_WAIT_S = 30            # then 30 s, 60 s, 120 s, ... up to MAX_WAIT_S
 MAX_WAIT_S = 3600
 
 
+# A VaultError whose message is one of these codes is shown to the user (QML
+# maps the code to translated text); any other message is a technical detail
+# that the backend reports as "internal".
+PIN_NOT_DIGITS = "pin_not_digits"
+PIN_TOO_SHORT = "pin_too_short"
+PIN_TOO_LONG = "pin_too_long"
+WALLET_EXISTS = "wallet_exists"
+WALLET_DAMAGED = "wallet_damaged"
+WALLET_VERSION = "wallet_version"
+WALLET_LOCKED = "wallet_locked"
+USER_ERROR_CODES = frozenset((PIN_NOT_DIGITS, PIN_TOO_SHORT, PIN_TOO_LONG, WALLET_EXISTS,
+                              WALLET_DAMAGED, WALLET_VERSION, WALLET_LOCKED))
+
+
 class VaultError(Exception):
     pass
 
@@ -172,27 +186,27 @@ def _is_ascii_digits(pin):
 
 def check_pin_format(pin):
     if not _is_ascii_digits(pin):
-        raise VaultError("The PIN can only contain digits.")
+        raise VaultError(PIN_NOT_DIGITS)
     if len(pin) < MIN_PIN:
-        raise VaultError("The PIN must have at least %d digits." % MIN_PIN)
+        raise VaultError(PIN_TOO_SHORT)
     if len(pin) > MAX_PIN:
-        raise VaultError("The PIN can have at most %d digits." % MAX_PIN)
+        raise VaultError(PIN_TOO_LONG)
 
 
 def derive_key(pin, kdf):
     try:
         if kdf.get("name") != "scrypt":
-            raise VaultError("unknown key derivation " + repr(kdf.get("name")))
+            raise VaultError(WALLET_DAMAGED)
         n, r, p = int(kdf["n"]), int(kdf["r"]), int(kdf["p"])
         salt = _unb64(kdf["salt"])
     except (ValueError, KeyError, TypeError, AttributeError):
-        raise VaultError("bad key derivation parameters")
+        raise VaultError(WALLET_DAMAGED)
     # Refuse absurd parameters from a damaged or hostile file: N must be a
     # power of two and scrypt may use at most MAX_SCRYPT_MEM bytes.
     if not (2 ** 14 <= n <= 2 ** 22 and n & (n - 1) == 0 and 1 <= r <= 32
             and 1 <= p <= 4 and 128 * r * n <= MAX_SCRYPT_MEM
             and len(salt) >= 16):
-        raise VaultError("bad key derivation parameters")
+        raise VaultError(WALLET_DAMAGED)
     return hashlib.scrypt(pin.encode("ascii"), salt=salt,
                           n=n, r=r, p=p, dklen=KEY_LEN,
                           maxmem=128 * r * n * p + 64 * 1024 * 1024)
@@ -310,7 +324,7 @@ class Vault:
 
     def create(self, pin):
         if self.exists():
-            raise VaultError("A wallet already exists.")
+            raise VaultError(WALLET_EXISTS)
         check_pin_format(pin)
         kdf = {"name": "scrypt", "n": SCRYPT_N, "r": SCRYPT_R, "p": SCRYPT_P,
                "salt": _b64(os.urandom(16))}
@@ -333,12 +347,12 @@ class Vault:
             try:
                 doc = json.loads(f.read().decode("utf-8"))
                 if doc.get("v") != VERSION:
-                    raise VaultError("unsupported wallet version %r" % doc.get("v"))
+                    raise VaultError(WALLET_VERSION)
                 kdf, nonce, blob = doc["kdf"], _unb64(doc["nonce"]), _unb64(doc["data"])
                 if not isinstance(kdf, dict) or len(nonce) != NONCE_LEN:
                     raise ValueError
             except (ValueError, KeyError, TypeError, AttributeError):
-                raise VaultError("The wallet file is damaged.")
+                raise VaultError(WALLET_DAMAGED)
         self._count_try()
         if not _is_ascii_digits(pin):
             raise WrongPin("wrong PIN")
@@ -353,12 +367,12 @@ class Vault:
             if not isinstance(cards, list):
                 raise TypeError
         except (ValueError, KeyError, TypeError):
-            raise VaultError("The wallet contents are damaged.")
+            raise VaultError(WALLET_DAMAGED)
         self._key, self._kdf, self.cards = key, kdf, cards
 
     def save(self):
         if not self.unlocked:
-            raise VaultError("The wallet is locked.")
+            raise VaultError(WALLET_LOCKED)
         nonce = os.urandom(NONCE_LEN)       # fresh nonce on every save
         header = _header(self._kdf)
         plain = json.dumps({"cards": self.cards}, ensure_ascii=False).encode("utf-8")
@@ -368,7 +382,7 @@ class Vault:
 
     def change_pin(self, old_pin, new_pin):
         if not self.unlocked:
-            raise VaultError("The wallet is locked.")
+            raise VaultError(WALLET_LOCKED)
         check_pin_format(new_pin)
         # Same throttling as unlock(), so an open wallet is not a free PIN oracle.
         self._count_try()

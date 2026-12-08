@@ -27,7 +27,7 @@ Page {
                     var id = page.cardId
                     remorse.execute(qsTr("Deleting"), function() {
                         app.call("delete_card", [id], function(r) {
-                            if (r.error) { Notices.show(r.error); return }
+                            if (r.error) { Notices.show(app.errorText(r.error, r.detail)); return }
                             app.refreshCards()
                             pageStack.pop()
                         })

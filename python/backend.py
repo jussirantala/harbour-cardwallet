@@ -5,12 +5,25 @@ While the add/edit form is open, a background thread polls nfcd for a
 card and sends events to QML:
   ("nfc", "off" | "waiting" | "reading" | "error")
   ("cardread", {"number", "expiry", "name", "brand"})
-  ("cardfailed", message)
+  ("cardfailed", code)
 
 Every reply to QML is a plain dict; errors are returned, not raised.
+Nothing here is user-visible English: an error is a short code in the
+"error" field (or the "cardfailed" event) and QML maps it to translated
+text. Codes:
+  card_number_missing card_number_length expiry_format cvv_format   (check, save_card)
+  pin_not_digits pin_too_short pin_too_long                         (create, change_pin)
+  wallet_exists wallet_damaged wallet_version wallet_locked         (create, unlock, ...)
+  wrong_pin too_many_pins wrong_current_pin                         (unlock, change_pin)
+  save_failed                                                       (save_card, delete_card, move_card)
+  internal                                                          (anything unexpected)
+  card_not_bank_card card_no_number card_communication
+  card_no_payment_app card_refused                                  (cardfailed events)
+Technical text for the log goes in the "detail" field and is never shown.
 """
 import datetime
 import os
+import sys
 import threading
 import time
 import traceback
@@ -129,16 +142,16 @@ def validate(card):
     c = {k: str(card.get(k, "") or "").strip() for k in FIELDS}
     c["number"] = digits(c["number"])
     if not c["number"]:
-        return None, "Enter the card number."
+        return None, "card_number_missing"
     if not 8 <= len(c["number"]) <= 19:
-        return None, "A card number has 8 to 19 digits."
+        return None, "card_number_length"
     exp = normalize_expiry(c["expiry"])
     if exp is None:
-        return None, "Write the expiry date as MM/YY."
+        return None, "expiry_format"
     c["expiry"] = exp
     c["cvv"] = digits(c["cvv"])
     if card.get("cvv") and len(c["cvv"]) not in (3, 4):
-        return None, "The security code (CVV) has 3 or 4 digits."
+        return None, "cvv_format"
     c["brand"] = c["brand"] or brand_of(c["number"])
     for k in ("label", "name", "note"):
         c[k] = c[k][:200]
@@ -233,7 +246,7 @@ class Scanner:
                     time.sleep(2)
                 except Exception as e:
                     traceback.print_exc()
-                    pyotherside.send("cardfailed", "Internal error: %s" % e)
+                    pyotherside.send("cardfailed", "internal")
                     self._set_state("waiting")
             time.sleep(POLL_S)
 
@@ -257,7 +270,7 @@ class Scanner:
         self.last_tag = path
         ifaces = nfc.call(path, emvread.IF_TAG, "GetInterfaces", reply="(as)")[0]
         if emvread.IF_ISODEP not in ifaces:
-            pyotherside.send("cardfailed", "That is not a bank card.")
+            pyotherside.send("cardfailed", "card_not_bank_card")
             return
         self._set_state("reading")
         acquired = False
@@ -274,9 +287,11 @@ class Scanner:
             if basics["number"]:
                 pyotherside.send("cardread", basics)
             else:
-                pyotherside.send("cardfailed", "The card did not give its number.")
+                pyotherside.send("cardfailed", "card_no_number")
         except emvread.CardError as e:
-            pyotherside.send("cardfailed", str(e))
+            if e.detail:
+                print("card read failed: %s (%s)" % (e.code, e.detail), file=sys.stderr)
+            pyotherside.send("cardfailed", e.code)
         finally:
             if acquired:
                 try:
@@ -302,10 +317,22 @@ class Backend:
         kw.setdefault("error", "")
         return kw
 
+    def _vault_error(self, e, **kw):
+        """Error reply for a VaultError/OSError: a known code, else "internal"."""
+        code = str(e)
+        if isinstance(e, V.VaultError) and code in V.USER_ERROR_CODES:
+            return self._ok(error=code, **kw)
+        print("internal error: %r" % (e,), file=sys.stderr)
+        return self._ok(error="internal", detail=code, **kw)
+
+    def _save_failed(self, e):
+        print("could not save: %r" % (e,), file=sys.stderr)
+        return self._ok(error="save_failed", detail=str(e))
+
     def status(self):
         return {"exists": self.vault.exists(), "unlocked": self.vault.unlocked,
                 "wait": self.vault.wait_seconds(),
-                "failed": self.vault.failed_tries(), "minPin": V.MIN_PIN,
+                "failed": self.vault.failed_tries(), "minPin": V.MIN_PIN, "maxPin": V.MAX_PIN,
                 "demo": self.demo,
                 # only set for the sample wallet, whose PIN is public
                 "demoPin": DEMO_PIN if self.demo else ""}
@@ -316,7 +343,7 @@ class Backend:
                 self.vault.create(pin)
                 return self._ok()
             except (V.VaultError, OSError) as e:
-                return self._ok(error=str(e))
+                return self._vault_error(e)
 
     def unlock(self, pin):
         with self.lock_:
@@ -324,12 +351,12 @@ class Backend:
                 self.vault.unlock(pin)
                 return self._ok()
             except V.LockedOut as e:
-                return self._ok(error="Too many wrong PINs.", wait=e.seconds)
+                return self._ok(error="too_many_pins", wait=e.seconds)
             except V.WrongPin:
-                return self._ok(error="Wrong PIN.", wait=self.vault.wait_seconds(),
+                return self._ok(error="wrong_pin", wait=self.vault.wait_seconds(),
                                 failed=self.vault.failed_tries())
             except (V.VaultError, OSError) as e:
-                return self._ok(error=str(e))
+                return self._vault_error(e)
 
     def lock(self):
         with self.lock_:
@@ -352,7 +379,7 @@ class Backend:
     def save_card(self, card):
         with self.lock_:
             if not self.vault.unlocked:
-                return self._ok(error="The wallet is locked.")
+                return self._ok(error="wallet_locked")
             c, err = validate(card)
             if err:
                 return self._ok(error=err)
@@ -372,20 +399,20 @@ class Backend:
                 self.vault.save()
             except Exception as e:
                 self.vault.cards = prev
-                return self._ok(error="Could not save: %s" % e)
+                return self._save_failed(e)
             return self._ok(id=c["id"])
 
     def delete_card(self, cid):
         with self.lock_:
             if not self.vault.unlocked:
-                return self._ok(error="The wallet is locked.")
+                return self._ok(error="wallet_locked")
             prev = self.vault.cards
             self.vault.cards = [x for x in prev if x.get("id") != cid]
             try:
                 self.vault.save()
             except Exception as e:
                 self.vault.cards = prev
-                return self._ok(error="Could not save: %s" % e)
+                return self._save_failed(e)
             return self._ok()
 
     def move_card(self, cid, delta):
@@ -401,7 +428,7 @@ class Backend:
                 self.vault.save()
             except Exception as e:
                 self.vault.cards = prev
-                return self._ok(error="Could not save: %s" % e)
+                return self._save_failed(e)
             return self._ok()
 
     def change_pin(self, old, new):
@@ -410,9 +437,9 @@ class Backend:
                 self.vault.change_pin(old, new)
                 return self._ok()
             except V.WrongPin:
-                return self._ok(error="The current PIN is wrong.")
+                return self._ok(error="wrong_current_pin")
             except (V.VaultError, OSError) as e:
-                return self._ok(error=str(e))
+                return self._vault_error(e)
 
     def reset(self):
         """Forgot the PIN: delete the wallet and start over."""

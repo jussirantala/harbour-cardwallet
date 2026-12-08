@@ -35,7 +35,7 @@ Dialog {
     }
 
     function recheck() {
-        app.call("check", [values()], function(r) { dialog.problem = r.error })
+        app.call("check", [values()], function(r) { dialog.problem = r.error ? app.errorText(r.error, r.detail) : "" })
     }
 
     function duplicateOf(number) {
@@ -51,7 +51,7 @@ Dialog {
 
     onAccepted: {
         app.call("save_card", [values()], function(r) {
-            if (r.error) Notices.show(r.error)
+            if (r.error) Notices.show(app.errorText(r.error, r.detail))
             else Notices.show(dialog.card ? qsTr("Card saved") : qsTr("Card added"))
             app.refreshCards()
         })
@@ -76,7 +76,7 @@ Dialog {
             dialog.readStatus = qsTr("Read from the card. Type the security code (CVV) from the back of the card.")
             cvvField.forceActiveFocus()
         }
-        onCardFailed: dialog.readStatus = message
+        onCardFailed: dialog.readStatus = app.errorText(code, "")
     }
 
     SilicaFlickable {

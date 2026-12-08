@@ -57,7 +57,7 @@ Page {
                         var id = modelData.id
                         item.remorseAction(qsTr("Deleting"), function() {
                             app.call("delete_card", [id], function(r) {
-                                if (r.error) Notices.show(r.error)
+                                if (r.error) Notices.show(app.errorText(r.error, r.detail))
                                 app.refreshCards()
                             })
                         })

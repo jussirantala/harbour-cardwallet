@@ -22,7 +22,7 @@ Page {
     }
 
     function press(d) {
-        if (busy || wait > 0 || pin.length >= 32) return
+        if (busy || wait > 0 || pin.length >= app.maxPin) return
         error = ""
         pin += d
     }
@@ -50,7 +50,7 @@ Page {
                 busy = false
                 pin = ""
                 firstPin = ""
-                if (r.error) { error = r.error; mode = "create" }
+                if (r.error) { error = app.errorText(r.error, r.detail); mode = "create" }
                 else app.opened()
             })
         } else {
@@ -59,7 +59,7 @@ Page {
                 busy = false
                 pin = ""
                 if (!r.error) { app.opened(); return }
-                error = r.error
+                error = app.errorText(r.error, r.detail)
                 if (r.wait) wait = r.wait
             })
         }

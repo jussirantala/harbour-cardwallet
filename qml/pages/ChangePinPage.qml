@@ -18,7 +18,7 @@ Page {
         app.call("change_pin", [oldField.text, newField.text], function(r) {
             busy = false
             if (r.error) {
-                page.error = r.error
+                page.error = app.errorText(r.error, r.detail)
                 oldField.text = ""
                 return
             }

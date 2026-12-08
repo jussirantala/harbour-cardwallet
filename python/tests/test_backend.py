@@ -90,10 +90,12 @@ class ValidateTest(TempDirTest):
             {"number": VISA, "cvv": "12345"},
             {"number": VISA, "cvv": "abc"},
         ]
-        for card in bad:
+        codes = ["card_number_missing", "card_number_length", "card_number_length",
+                 "expiry_format", "cvv_format", "cvv_format", "cvv_format"]
+        for card, code in zip(bad, codes):
             c, err = B.validate(card)
             self.assertIsNone(c, card)
-            self.assertNotEqual(err, "", card)
+            self.assertEqual(err, code, card)
 
     def test_luhn_typo_is_saved_but_flagged(self):
         c, err = B.validate({"number": "4111111111111112"})
@@ -147,11 +149,11 @@ class BackendApiTest(TempDirTest):
         self.b.lock()
         for i in range(V.FREE_TRIES):
             r = self.b.unlock("0000")
-            self.assertEqual(r["error"], "Wrong PIN.")
+            self.assertEqual(r["error"], "wrong_pin")
             self.assertEqual(r["failed"], i + 1)
         self.assertEqual(r["wait"], V.BASE_WAIT_S)
         r = self.b.unlock("2580")
-        self.assertEqual(r["error"], "Too many wrong PINs.")
+        self.assertEqual(r["error"], "too_many_pins")
         self.assertGreater(r["wait"], 0)
         self.assertEqual(self.b.cards(), [])
 
@@ -166,7 +168,8 @@ class BackendApiTest(TempDirTest):
         self.b.create("2580")
         with mock.patch.object(V.os, "fsync", side_effect=OSError("disk full")):
             r = self.b.save_card({"number": VISA})
-        self.assertIn("Could not save", r["error"])
+        self.assertEqual(r["error"], "save_failed")
+        self.assertEqual(r["detail"], "disk full")
         self.assertEqual(self.b.cards(), [])
 
     def test_errors_are_returned_not_raised(self):
@@ -174,9 +177,27 @@ class BackendApiTest(TempDirTest):
         self.b.create("2580")
         self.assertNotEqual(self.b.create("2580")["error"], "")
         self.assertEqual(self.b.change_pin("1111", "13579")["error"],
-                         "The current PIN is wrong.")
+                         "wrong_current_pin")
         self.b.lock()
-        self.assertEqual(self.b.unlock("٢٥٨٠")["error"], "Wrong PIN.")
+        self.assertEqual(self.b.unlock("٢٥٨٠")["error"], "wrong_pin")
+
+    def test_vault_errors_are_codes(self):
+        self.assertEqual(self.b.create("12a4")["error"], "pin_not_digits")
+        self.assertEqual(self.b.create("12")["error"], "pin_too_short")
+        self.assertEqual(self.b.create("1" * 40)["error"], "pin_too_long")
+        self.assertEqual(self.b.create("2580")["error"], "")
+        self.assertEqual(self.b.create("2580")["error"], "wallet_exists")
+        self.assertEqual(self.b.status()["maxPin"], V.MAX_PIN)
+        self.b.lock()
+        self.assertEqual(self.b.save_card({"number": VISA})["error"], "wallet_locked")
+        with open(self.b.vault.path, "w") as f:
+            f.write("not json")
+        self.assertEqual(self.b.unlock("2580")["error"], "wallet_damaged")
+
+    def test_technical_vault_error_is_internal(self):
+        r = self.b._vault_error(V.VaultError("cipher init failed"))
+        self.assertEqual(r["error"], "internal")
+        self.assertEqual(r["detail"], "cipher init failed")
 
     def test_reset_deletes_the_wallet(self):
         self.b.create("2580")
@@ -221,7 +242,7 @@ class DemoIsolationTest(TempDirTest):
             self.assertEqual(f.read(), before)
 
         # The demo PIN does not open the real wallet.
-        self.assertEqual(real.unlock(B.DEMO_PIN)["error"], "Wrong PIN.")
+        self.assertEqual(real.unlock(B.DEMO_PIN)["error"], "wrong_pin")
         self.assertEqual(real.unlock("2580")["error"], "")
         self.assertEqual([c["label"] for c in real.cards()], ["Mine"])
 

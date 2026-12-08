@@ -69,7 +69,15 @@ def terminal_data():
 
 
 class CardError(Exception):
-    pass
+    """`code` is shown to the user (QML maps it to translated text); `detail`
+    is technical and only printed to the log."""
+
+    def __init__(self, code, detail=""):
+        Exception.__init__(self, code, detail)
+        self.code, self.detail = code, detail
+
+    def __str__(self):
+        return "%s (%s)" % (self.code, self.detail) if self.detail else self.code
 
 
 # ---------------------------------------------------------------- TLV / BER
@@ -192,7 +200,7 @@ class Card:
             resp, sw1, sw2 = self.nfc.call(self.path, IF_ISODEP, "Transmit",
                                            args, "(ayyy)")
         except GLib.Error as e:
-            raise CardError("card communication failed (%s)" % e.message)
+            raise CardError("card_communication", e.message)
         resp = bytes(resp)
         if self.nfc.debug:
             print("  > %02X %02X %02X %02X %s  < %s %02X%02X" % (
@@ -249,14 +257,14 @@ def read_card(card):
                 apps.append((0, bytes.fromhex(aid_hex), name))
                 break
     if not apps:
-        raise CardError("no payment application found (is this a bank card?)")
+        raise CardError("card_no_payment_app")
     info["apps"] = [(aid.hex().upper(), label) for _, aid, label in apps]
 
     # 2. Select the preferred application.
     aid = apps[0][1]
     fci = card.select(aid)
     if fci is None:
-        raise CardError("card refused to select %s" % aid.hex().upper())
+        raise CardError("card_refused", aid.hex().upper())
     fci_tlv = parse_tlv(fci)
     collect(fci_tlv)
     tags.setdefault(0x4F, aid)

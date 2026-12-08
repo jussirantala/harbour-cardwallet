@@ -13,15 +13,44 @@ ApplicationWindow {
     property bool demo: false
     property var cards: []
     property int minPin: 4
+    property int maxPin: 32
     // "", "off", "waiting", "reading", "error"
     property string nfcState: ""
 
     signal cardRead(var card)
-    signal cardFailed(string message)
+    signal cardFailed(string code)
 
     initialPage: Component { StartPage { } }
     cover: Qt.resolvedUrl("cover/CoverPage.qml")
     allowedOrientations: defaultAllowedOrientations
+
+    // The backend returns error codes, never English text (see python/backend.py).
+    // `detail` is technical log text and is only used for "internal".
+    function errorText(code, detail) {
+        switch (code) {
+        case "card_number_missing": return qsTr("Enter the card number.")
+        case "card_number_length": return qsTr("A card number has 8 to 19 digits.")
+        case "expiry_format": return qsTr("Write the expiry date as MM/YY.")
+        case "cvv_format": return qsTr("The security code (CVV) has 3 or 4 digits.")
+        case "pin_not_digits": return qsTr("The PIN can only contain digits.")
+        case "pin_too_short": return qsTr("The PIN must have at least %1 digits.").arg(minPin)
+        case "pin_too_long": return qsTr("The PIN can have at most %1 digits.").arg(maxPin)
+        case "wallet_exists": return qsTr("A wallet already exists.")
+        case "wallet_damaged": return qsTr("The wallet file is damaged.")
+        case "wallet_version": return qsTr("The wallet file was made by a newer version of the app.")
+        case "wallet_locked": return qsTr("The wallet is locked.")
+        case "wrong_pin": return qsTr("Wrong PIN.")
+        case "too_many_pins": return qsTr("Too many wrong PINs.")
+        case "wrong_current_pin": return qsTr("The current PIN is wrong.")
+        case "save_failed": return qsTr("Could not save the wallet.")
+        case "card_not_bank_card": return qsTr("That is not a bank card.")
+        case "card_no_number": return qsTr("The card did not give its number.")
+        case "card_communication": return qsTr("Could not talk to the card. Keep it still against the back of the phone.")
+        case "card_no_payment_app": return qsTr("No payment application found. Is this a bank card?")
+        case "card_refused": return qsTr("The card refused to be read.")
+        default: return qsTr("Internal error, see the log")
+        }
+    }
 
     function call(name, args, cb) {
         py.call("backend.backend." + name, args || [], function(r) { if (cb) cb(r) })
@@ -99,11 +128,12 @@ ApplicationWindow {
             addImportPath(Qt.resolvedUrl("../python"))
             setHandler("nfc", function(s) { app.nfcState = s })
             setHandler("cardread", function(c) { app.cardRead(c) })
-            setHandler("cardfailed", function(m) { app.cardFailed(m) })
+            setHandler("cardfailed", function(c) { app.cardFailed(c) })
             importModule("backend", function() {
                 app.call("status", [], function(s) {
                     app.walletExists = s.exists
                     app.minPin = s.minPin
+                    app.maxPin = s.maxPin
                     app.demo = s.demo
                     app.ready = true
                     if (s.demoPin) {
