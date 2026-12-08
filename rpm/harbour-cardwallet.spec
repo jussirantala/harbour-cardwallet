@@ -1,6 +1,6 @@
 Name:       harbour-cardwallet
 Summary:    Payment card details encrypted behind a PIN
-Version:    0.1.3
+Version:    0.2.0
 Release:    1
 Group:      Applications/Utilities
 License:    PolyForm-Noncommercial-1.0.0
