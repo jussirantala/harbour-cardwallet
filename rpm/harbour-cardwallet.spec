@@ -8,10 +8,8 @@ BuildArch:  noarch
 URL:        https://github.com/jussirantala/harbour-cardwallet
 Source0:    %{name}-%{version}.tar.gz
 Requires:   sailfishsilica-qt5 >= 0.10.9
-Requires:   libsailfishapp-launcher
 Requires:   pyotherside-qml-plugin-python3-qt5 >= 1.4
 Requires:   python3-gobject
-Requires:   nfcd
 
 %description
 Keep the number, expiry date, security code and name of your payment cards
