@@ -193,7 +193,7 @@ class Card:
     def __init__(self, nfc, path):
         self.nfc, self.path = nfc, path
 
-    def transmit(self, cla, ins, p1, p2, data=b"", le=256):
+    def transmit(self, cla, ins, p1, p2, data=b"", le=256, retried=False):
         # PyGObject's GLib.Variant() does not accept "@" in format strings
         args = GLib.Variant("(yyyyayu)", (cla, ins, p1, p2, bytes(data), le))
         try:
@@ -210,8 +210,8 @@ class Card:
             more, sw1, sw2 = self.transmit(0x00, 0xC0, 0x00, 0x00, b"",
                                            sw2 or 256)
             resp += more
-        elif sw1 == 0x6C:                    # wrong Le, retry with exact one
-            return self.transmit(cla, ins, p1, p2, data, sw2 or 256)
+        elif sw1 == 0x6C and not retried:    # wrong Le, retry once with exact one
+            return self.transmit(cla, ins, p1, p2, data, sw2 or 256, True)
         return resp, sw1, sw2
 
     def ok(self, cla, ins, p1, p2, data=b"", le=256):
