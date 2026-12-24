@@ -326,6 +326,18 @@ class ChangePinTest(VaultTest):
         v2.unlock(OTHER_PIN)
         self.assertEqual(v2.cards, [TEST_CARD])
 
+    def test_failed_save_keeps_the_old_pin(self):
+        v = self.make_wallet()
+        with mock.patch.object(V, "_write_atomic", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                v.change_pin(PIN, OTHER_PIN)
+        v.save()
+        with self.assertRaises(V.WrongPin):
+            self.new_vault().unlock(OTHER_PIN)
+        v2 = self.new_vault()
+        v2.unlock(PIN)
+        self.assertEqual(v2.cards, [TEST_CARD])
+
     def test_wrong_old_pin_is_counted_and_throttled(self):
         v = self.make_wallet()
         for _ in range(V.FREE_TRIES):

@@ -392,9 +392,16 @@ class Vault:
         self._set_tries(0, 0)
         kdf = dict(self._kdf, salt=_b64(os.urandom(16)),
                    n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P)
+        old_key, old_kdf = self._key, self._kdf
         self._key = derive_key(new_pin, kdf)
         self._kdf = kdf
-        self.save()
+        try:
+            self.save()
+        except BaseException:
+            # The file still has the old PIN: keep the session on it too, or a
+            # later save would silently re-encrypt under the rejected new PIN.
+            self._key, self._kdf = old_key, old_kdf
+            raise
 
     def delete_all(self):
         """Remove the wallet file (used for "forgot PIN: start over")."""
