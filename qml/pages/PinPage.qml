@@ -186,6 +186,10 @@ Page {
             onAccepted: app.call("reset", [], function() {
                 app.walletExists = false
                 Notices.show(qsTr("Wallet deleted"))
+                page.wait = 0
+                page.pin = ""
+                page.firstPin = ""
+                page.error = ""
                 page.mode = "create"
             })
             Column {
