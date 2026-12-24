@@ -95,7 +95,7 @@ skip the wait.
   reliably wipe them: they are dropped on lock, but copies may stay in freed
   memory. Anything that can read the app's memory can read the cards.
 - Copying a field puts it on the system clipboard, readable by other apps until
-  something else is copied.
+  something else is copied. Locking clears it if it still holds the last copied value.
 - No backups and no sync: if the phone or file is lost, so are the cards.
 - The app also locks if the PIN check finishes after you switched away.
 
