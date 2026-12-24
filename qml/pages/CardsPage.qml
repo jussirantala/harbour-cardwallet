@@ -18,7 +18,7 @@ Page {
         PullDownMenu {
             MenuItem {
                 text: qsTr("Lock")
-                onClicked: app.lockNow()
+                onClicked: app.lockNow(true)
             }
             MenuItem {
                 text: qsTr("Change PIN")

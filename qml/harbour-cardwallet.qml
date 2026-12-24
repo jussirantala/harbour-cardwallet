@@ -111,11 +111,13 @@ ApplicationWindow {
 
     // Lock as soon as the app leaves the foreground: the key and the card
     // data are dropped from memory and the PIN is needed again.
-    function lockNow() {
+    // clearClipboard: only for a deliberate lock; leaving the app must keep
+    // a copied value pasteable into another app.
+    function lockNow(clearClipboard) {
         if (!unlocked) return
         unlocked = false
         cards = []
-        if (lastCopied !== "" && Clipboard.text === lastCopied) Clipboard.text = ""
+        if (clearClipboard && lastCopied !== "" && Clipboard.text === lastCopied) Clipboard.text = ""
         lastCopied = ""
         nfcState = ""
         call("lock")

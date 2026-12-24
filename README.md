@@ -33,8 +33,8 @@ a GitHub release with the RPM attached.
 ## Demo mode
 
 Shows a sample wallet instead of your own. Put an empty file named `DEMO` in
-`~/.local/share/harbour-cardwallet/harbour-cardwallet/`, or start the app with
-`CARDWALLET_DEMO=1`, then restart the app. Remove the file and restart to go
+`~/.local/share/harbour-cardwallet/harbour-cardwallet/` and restart the app, or
+start it with `CARDWALLET_DEMO=1`. Remove the file and restart to go
 back to your wallet.
 
 | Item | Value |
@@ -95,7 +95,8 @@ skip the wait.
   reliably wipe them: they are dropped on lock, but copies may stay in freed
   memory. Anything that can read the app's memory can read the cards.
 - Copying a field puts it on the system clipboard, readable by other apps until
-  something else is copied. Locking clears it if it still holds the last copied value.
+  something else is copied. The Lock menu item clears it if it still holds the
+  last copied value; leaving the app does not, so you can paste into another app.
 - No backups and no sync: if the phone or file is lost, so are the cards.
 - The app also locks if the PIN check finishes after you switched away.
 
