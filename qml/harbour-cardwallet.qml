@@ -16,6 +16,7 @@ ApplicationWindow {
     property int maxPin: 32
     // "", "off", "waiting", "reading", "error"
     property string nfcState: ""
+    property string lastCopied: ""
 
     signal cardRead(var card)
     signal cardFailed(string code)
@@ -114,6 +115,8 @@ ApplicationWindow {
         if (!unlocked) return
         unlocked = false
         cards = []
+        if (lastCopied !== "" && Clipboard.text === lastCopied) Clipboard.text = ""
+        lastCopied = ""
         nfcState = ""
         call("lock")
         showPin()

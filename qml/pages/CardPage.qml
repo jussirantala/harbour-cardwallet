@@ -10,6 +10,7 @@ Page {
 
     function copy(text, what) {
         Clipboard.text = text
+        app.lastCopied = text
         Notices.show(qsTr("%1 copied").arg(what))
     }
 
