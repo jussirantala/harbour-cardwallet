@@ -8,6 +8,7 @@ Dialog {
 
     property var card: null
     property string problem: ""
+    property int pendingChecks: 0
     property string readStatus: ""
     // Brand from the card chip (e.g. "Visa Electron"); only used while the
     // number still matches. Otherwise the backend guesses it from the number.
@@ -35,7 +36,11 @@ Dialog {
     }
 
     function recheck() {
-        app.call("check", [values()], function(r) { dialog.problem = r.error ? app.errorText(r.error, r.detail) : "" })
+        pendingChecks++
+        app.call("check", [values()], function(r) {
+            pendingChecks--
+            dialog.problem = r.error ? app.errorText(r.error, r.detail) : ""
+        })
     }
 
     function duplicateOf(number) {
@@ -47,7 +52,7 @@ Dialog {
         return null
     }
 
-    canAccept: digits.length > 0 && problem === ""
+    canAccept: digits.length > 0 && problem === "" && pendingChecks === 0
 
     onAccepted: {
         app.call("save_card", [values()], function(r) {

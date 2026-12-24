@@ -276,6 +276,12 @@ class DemoIsolationTest(TempDirTest):
         with mock.patch.dict(os.environ, {"CARDWALLET_DEMO": "1"}):
             self.assertTrue(B.demo_mode())
 
+    def test_demo_env_other_than_1_is_off(self):
+        with mock.patch.dict(os.environ, {"XDG_DATA_HOME": self.dir}):
+            for value in ("0", ""):
+                with mock.patch.dict(os.environ, {"CARDWALLET_DEMO": value}):
+                    self.assertFalse(B.demo_mode())
+
     def test_module_backend_is_not_demo_in_tests(self):
         self.assertFalse(B.backend.demo)
         self.assertTrue(B.backend.vault.path.startswith(os.environ["XDG_DATA_HOME"]))

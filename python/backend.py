@@ -60,7 +60,7 @@ DEMO_CARDS = [
 
 
 def demo_mode():
-    return bool(os.environ.get("CARDWALLET_DEMO")) or os.path.exists(
+    return os.environ.get("CARDWALLET_DEMO") == "1" or os.path.exists(
         os.path.join(data_dir(), "DEMO"))
 
 
